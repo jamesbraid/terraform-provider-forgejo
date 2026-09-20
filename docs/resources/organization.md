@@ -61,3 +61,12 @@ resource "forgejo_organization" "non_defaults" {
 
 - `avatar_url` (String) Avatar URL of the organization.
 - `id` (Number) Numeric identifier of the organization.
+
+## Import
+
+Import is supported using the following syntax:
+
+```shell
+# Import using the organization name.
+terraform import forgejo_organization.example example_org
+```

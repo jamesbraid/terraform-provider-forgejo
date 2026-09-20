@@ -63,3 +63,12 @@ resource "forgejo_team_member" "membership" {
 
 - `team_id` (Number) Numeric identifier of the team. Changing this forces a new resource to be created.
 - `user` (String) Username of the team member. Changing this forces a new resource to be created.
+
+## Import
+
+Import is supported using the following syntax:
+
+```shell
+# Import using the team_id/username.
+terraform import forgejo_team_member.example 7/some_user
+```

@@ -27,6 +27,7 @@ import (
 const (
 	actionRunnerScopeGlobal       = "global"
 	actionRunnerScopeOrganization = "organization"
+	actionRunnerScopeRepository   = "repository"
 )
 
 var (
@@ -44,6 +45,7 @@ type actionRunnerResourceModel struct {
 	ID          types.Int64  `tfsdk:"id"`
 	Scope       types.String `tfsdk:"scope"`
 	Owner       types.String `tfsdk:"owner"`
+	Repository  types.String `tfsdk:"repository"`
 	Name        types.String `tfsdk:"name"`
 	Description types.String `tfsdk:"description"`
 	Ephemeral   types.Bool   `tfsdk:"ephemeral"`
@@ -81,7 +83,7 @@ func actionRunnerStringReplace() []planmodifier.String {
 
 func (r *actionRunnerResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
-		MarkdownDescription: "Manages a global or organization-scoped Forgejo Actions runner identity. Runner processes and their self-reported labels remain outside this resource.",
+		MarkdownDescription: "Manages a global, organization-scoped, or repository-scoped Forgejo Actions runner identity. Runner processes and their self-reported labels remain outside this resource.",
 		Attributes: map[string]schema.Attribute{
 			"id": schema.Int64Attribute{
 				Description: "Numeric runner identifier.",
@@ -91,15 +93,20 @@ func (r *actionRunnerResource) Schema(_ context.Context, _ resource.SchemaReques
 				},
 			},
 			"scope": schema.StringAttribute{
-				Description:   "Runner scope: global or organization.",
+				Description:   "Runner scope: global, organization, or repository.",
 				Required:      true,
 				PlanModifiers: actionRunnerStringReplace(),
 				Validators: []validator.String{
-					stringvalidator.OneOf(actionRunnerScopeGlobal, actionRunnerScopeOrganization),
+					stringvalidator.OneOf(actionRunnerScopeGlobal, actionRunnerScopeOrganization, actionRunnerScopeRepository),
 				},
 			},
 			"owner": schema.StringAttribute{
-				Description:   "Organization name for an organization-scoped runner; omit for a global runner.",
+				Description:   "Organization or repository owner; omit for a global runner.",
+				Optional:      true,
+				PlanModifiers: actionRunnerStringReplace(),
+			},
+			"repository": schema.StringAttribute{
+				Description:   "Repository name for a repository-scoped runner; omit for other scopes.",
 				Optional:      true,
 				PlanModifiers: actionRunnerStringReplace(),
 			},
@@ -164,7 +171,7 @@ func (r *actionRunnerResource) Schema(_ context.Context, _ resource.SchemaReques
 func (r *actionRunnerResource) ValidateConfig(ctx context.Context, req resource.ValidateConfigRequest, resp *resource.ValidateConfigResponse) {
 	var data actionRunnerResourceModel
 	resp.Diagnostics.Append(req.Config.Get(ctx, &data)...)
-	if resp.Diagnostics.HasError() || data.Scope.IsUnknown() || data.Owner.IsUnknown() {
+	if resp.Diagnostics.HasError() || data.Scope.IsUnknown() || data.Owner.IsUnknown() || data.Repository.IsUnknown() {
 		return
 	}
 	scope := data.Scope.ValueString()
@@ -172,8 +179,14 @@ func (r *actionRunnerResource) ValidateConfig(ctx context.Context, req resource.
 	if scope == actionRunnerScopeGlobal && owner != "" {
 		resp.Diagnostics.AddAttributeError(path.Root("owner"), "Unexpected runner owner", "A global runner must not declare an owner.")
 	}
-	if scope == actionRunnerScopeOrganization && owner == "" {
-		resp.Diagnostics.AddAttributeError(path.Root("owner"), "Missing runner owner", "An organization-scoped runner must declare its organization name as owner.")
+	if (scope == actionRunnerScopeOrganization || scope == actionRunnerScopeRepository) && owner == "" {
+		resp.Diagnostics.AddAttributeError(path.Root("owner"), "Missing runner owner", "An organization or repository runner must declare its owner.")
+	}
+	if scope == actionRunnerScopeRepository && data.Repository.ValueString() == "" {
+		resp.Diagnostics.AddAttributeError(path.Root("repository"), "Missing runner repository", "A repository-scoped runner must declare its repository name.")
+	}
+	if scope != actionRunnerScopeRepository && data.Repository.ValueString() != "" {
+		resp.Diagnostics.AddAttributeError(path.Root("repository"), "Unexpected runner repository", "Only a repository-scoped runner may declare a repository.")
 	}
 }
 
@@ -197,6 +210,8 @@ func (r *actionRunnerResource) Create(ctx context.Context, req resource.CreateRe
 	var err error
 	if data.Scope.ValueString() == actionRunnerScopeGlobal {
 		registered, response, err = r.client.RegisterAdminActionRunner(option)
+	} else if data.Scope.ValueString() == actionRunnerScopeRepository {
+		registered, response, err = r.client.RegisterRepoActionRunner(data.Owner.ValueString(), data.Repository.ValueString(), option)
 	} else {
 		registered, response, err = r.client.RegisterOrgActionRunner(data.Owner.ValueString(), option)
 	}
@@ -281,6 +296,9 @@ func (r *actionRunnerResource) get(data actionRunnerResourceModel) (*forgejo.Act
 	if data.Scope.ValueString() == actionRunnerScopeGlobal {
 		return r.client.GetAdminActionRunner(data.ID.ValueInt64())
 	}
+	if data.Scope.ValueString() == actionRunnerScopeRepository {
+		return r.client.GetRepoActionRunner(data.Owner.ValueString(), data.Repository.ValueString(), data.ID.ValueInt64())
+	}
 	return r.client.GetOrgActionRunner(data.Owner.ValueString(), data.ID.ValueInt64())
 }
 
@@ -288,16 +306,19 @@ func (r *actionRunnerResource) delete(data actionRunnerResourceModel) (*forgejo.
 	if data.Scope.ValueString() == actionRunnerScopeGlobal {
 		return r.client.DeleteAdminActionRunner(data.ID.ValueInt64())
 	}
+	if data.Scope.ValueString() == actionRunnerScopeRepository {
+		return r.client.DeleteRepoActionRunner(data.Owner.ValueString(), data.Repository.ValueString(), data.ID.ValueInt64())
+	}
 	return r.client.DeleteOrgActionRunner(data.Owner.ValueString(), data.ID.ValueInt64())
 }
 
 func parseActionRunnerImportID(id string) (actionRunnerResourceModel, error) {
 	parts := strings.Split(id, "/")
-	if len(parts) < 2 || len(parts) > 3 {
-		return actionRunnerResourceModel{}, fmt.Errorf("expected 'global/id' or 'organization/owner/id', got %q", id)
+	if len(parts) < 2 || len(parts) > 4 {
+		return actionRunnerResourceModel{}, fmt.Errorf("expected 'global/id', 'organization/owner/id', or 'repository/owner/repo/id', got %q", id)
 	}
 	scope := parts[0]
-	var owner string
+	var owner, repository string
 	var rawID string
 	switch scope {
 	case actionRunnerScopeGlobal:
@@ -311,20 +332,29 @@ func parseActionRunnerImportID(id string) (actionRunnerResourceModel, error) {
 		}
 		owner = parts[1]
 		rawID = parts[2]
+	case actionRunnerScopeRepository:
+		if len(parts) != 4 || parts[1] == "" || parts[2] == "" {
+			return actionRunnerResourceModel{}, fmt.Errorf("expected 'repository/owner/repo/id', got %q", id)
+		}
+		owner, repository, rawID = parts[1], parts[2], parts[3]
 	default:
-		return actionRunnerResourceModel{}, fmt.Errorf("scope must be global or organization, got %q", scope)
+		return actionRunnerResourceModel{}, fmt.Errorf("scope must be global, organization, or repository, got %q", scope)
 	}
 	idNumber, err := strconv.ParseInt(rawID, 10, 64)
 	if err != nil || idNumber <= 0 {
 		return actionRunnerResourceModel{}, fmt.Errorf("runner ID must be a positive integer, got %q", rawID)
 	}
 	model := actionRunnerResourceModel{
-		ID:    types.Int64Value(idNumber),
-		Scope: types.StringValue(scope),
-		Owner: types.StringNull(),
+		ID:         types.Int64Value(idNumber),
+		Scope:      types.StringValue(scope),
+		Owner:      types.StringNull(),
+		Repository: types.StringNull(),
 	}
 	if owner != "" {
 		model.Owner = types.StringValue(owner)
+	}
+	if repository != "" {
+		model.Repository = types.StringValue(repository)
 	}
 	return model, nil
 }

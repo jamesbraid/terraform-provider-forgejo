@@ -3,12 +3,12 @@
 page_title: "forgejo_action_runner Resource - forgejo"
 subcategory: ""
 description: |-
-  Manages a global or organization-scoped Forgejo Actions runner identity. Runner processes and their self-reported labels remain outside this resource.
+  Manages a global, organization-scoped, or repository-scoped Forgejo Actions runner identity. Runner processes and their self-reported labels remain outside this resource.
 ---
 
 # forgejo_action_runner (Resource)
 
-Manages a global or organization-scoped Forgejo Actions runner identity. Runner processes and their self-reported labels remain outside this resource.
+Manages a global, organization-scoped, or repository-scoped Forgejo Actions runner identity. Runner processes and their self-reported labels remain outside this resource.
 
 ## Example Usage
 
@@ -27,13 +27,15 @@ resource "forgejo_action_runner" "example" {
 ### Required
 
 - `name` (String) Runner name.
-- `scope` (String) Runner scope: global or organization.
+- `scope` (String) Runner scope: global, organization, or repository.
 
 ### Optional
 
 - `description` (String) Runner description.
 - `ephemeral` (Boolean) Whether Forgejo removes the runner after it completes one job.
-- `owner` (String) Organization name for an organization-scoped runner; omit for a global runner.
+- `owner` (String) Organization or repository owner; omit for a global runner.
+
+- `repository` (String) Repository name for a repository-scoped runner; omit for other scopes.
 
 ### Read-Only
 
@@ -54,4 +56,7 @@ terraform import forgejo_action_runner.example global/42
 
 # Organization runner
 terraform import forgejo_action_runner.example organization/example/42
+
+# Repository runner
+terraform import forgejo_action_runner.example repository/example/project/42
 ```

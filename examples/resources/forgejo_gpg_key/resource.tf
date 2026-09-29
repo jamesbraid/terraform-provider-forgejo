@@ -1,7 +1,7 @@
 terraform {
   required_providers {
     forgejo = {
-      source = "svalabs/forgejo"
+      source = "registry.terraform.io/jamesbraid/forgejo"
     }
     gpg = {
       source = "terraform-provider-gpg/gpg"

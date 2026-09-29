@@ -4,7 +4,7 @@ page_title: "forgejo Provider"
 subcategory: ""
 description: |-
   Terraform provider for Forgejo — self-hosted lightweight software forge.
-  Refer to the project's README https://github.com/svalabs/terraform-provider-forgejo#readme
+  Refer to the project's README https://github.com/jamesbraid/terraform-provider-forgejo#readme
   for detailed usage examples and troubleshooting information.
 ---
 
@@ -12,7 +12,7 @@ description: |-
 
 Terraform provider for Forgejo — self-hosted lightweight software forge.
 
-Refer to the project's [README](https://github.com/svalabs/terraform-provider-forgejo#readme)
+Refer to the project's [README](https://github.com/jamesbraid/terraform-provider-forgejo#readme)
 for detailed usage examples and troubleshooting information.
 
 ## Example Usage
@@ -21,7 +21,7 @@ for detailed usage examples and troubleshooting information.
 terraform {
   required_providers {
     forgejo = {
-      source = "svalabs/forgejo"
+      source = "registry.terraform.io/jamesbraid/forgejo"
     }
   }
 }

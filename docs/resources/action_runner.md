@@ -34,7 +34,6 @@ resource "forgejo_action_runner" "example" {
 - `description` (String) Runner description.
 - `ephemeral` (Boolean) Whether Forgejo removes the runner after it completes one job.
 - `owner` (String) Organization or repository owner; omit for a global runner.
-
 - `repository` (String) Repository name for a repository-scoped runner; omit for other scopes.
 
 ### Read-Only

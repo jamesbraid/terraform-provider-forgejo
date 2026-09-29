@@ -16,7 +16,7 @@ Forgejo team member data source.
 terraform {
   required_providers {
     forgejo = {
-      source = "svalabs/forgejo"
+      source = "registry.terraform.io/jamesbraid/forgejo"
     }
   }
 }

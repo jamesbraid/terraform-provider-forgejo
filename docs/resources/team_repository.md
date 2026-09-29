@@ -16,7 +16,7 @@ Forgejo team repository resource.
 terraform {
   required_providers {
     forgejo = {
-      source = "svalabs/forgejo"
+      source = "registry.terraform.io/jamesbraid/forgejo"
     }
   }
 }

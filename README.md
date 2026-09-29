@@ -1,10 +1,9 @@
 # Terraform Provider for Forgejo
 
-![Tests](https://github.com/svalabs/terraform-provider-forgejo/actions/workflows/test.yml/badge.svg)
-![Release](https://github.com/svalabs/terraform-provider-forgejo/actions/workflows/release.yml/badge.svg)
-![Test Coverage](https://img.shields.io/badge/Coverage-74.9%25-brightgreen?logo=go)
-![Version](https://img.shields.io/github/v/release/svalabs/terraform-provider-forgejo?logo=terraform&label=Version)
-![License](https://img.shields.io/github/license/svalabs/terraform-provider-forgejo?logo=github&label=License)
+![Tests](https://github.com/jamesbraid/terraform-provider-forgejo/actions/workflows/test.yml/badge.svg)
+![Release](https://github.com/jamesbraid/terraform-provider-forgejo/actions/workflows/release.yml/badge.svg)
+![Version](https://img.shields.io/github/v/release/jamesbraid/terraform-provider-forgejo?logo=terraform&label=Version)
+![License](https://img.shields.io/github/license/jamesbraid/terraform-provider-forgejo?logo=github&label=License)
 
 This repository contains a [Terraform](https://www.terraform.io/) and [OpenTofu](https://opentofu.org/) provider for [Forgejo](https://forgejo.org/) — self-hosted lightweight software forge.
 The project is based on the awesome [Forgejo SDK for Go](https://codeberg.org/mvdkleijn/forgejo-sdk) by [Martijn van der Kleijn](https://vanderkleijn.net/).
@@ -17,14 +16,19 @@ It currently provides the following...
 
 Resources:
 
+- `forgejo_action_runner` ([documentation](docs/resources/action_runner.md))
 - `forgejo_branch_protection` ([documentation](docs/resources/branch_protection.md))
 - `forgejo_collaborator` ([documentation](docs/resources/collaborator.md))
 - `forgejo_deploy_key` ([documentation](docs/resources/deploy_key.md))
 - `forgejo_gpg_key` ([documentation](docs/resources/gpg_key.md))
+- `forgejo_oauth2_application` ([documentation](docs/resources/oauth2_application.md))
 - `forgejo_organization` ([documentation](docs/resources/organization.md))
 - `forgejo_organization_action_secret` ([documentation](docs/resources/organization_action_secret.md))
 - `forgejo_organization_action_variable` ([documentation](docs/resources/organization_action_variable.md))
+- `forgejo_organization_avatar` ([documentation](docs/resources/organization_avatar.md))
+- `forgejo_organization_webhook` ([documentation](docs/resources/organization_webhook.md))
 - `forgejo_personal_access_token` ([documentation](docs/resources/personal_access_token.md))
+- `forgejo_push_mirror` ([documentation](docs/resources/push_mirror.md))
 - `forgejo_repository` ([documentation](docs/resources/repository.md))
 - `forgejo_repository_action_secret` ([documentation](docs/resources/repository_action_secret.md))
 - `forgejo_repository_action_variable` ([documentation](docs/resources/repository_action_variable.md))
@@ -32,7 +36,10 @@ Resources:
 - `forgejo_ssh_key` ([documentation](docs/resources/ssh_key.md))
 - `forgejo_team` ([documentation](docs/resources/team.md))
 - `forgejo_team_member` ([documentation](docs/resources/team_member.md))
+- `forgejo_team_repository` ([documentation](docs/resources/team_repository.md))
 - `forgejo_user` ([documentation](docs/resources/user.md))
+- `forgejo_user_avatar` ([documentation](docs/resources/user_avatar.md))
+- `forgejo_user_webhook` ([documentation](docs/resources/user_webhook.md))
 
 Data Sources:
 
@@ -57,11 +64,21 @@ Import the provider into your Terraform/OpenTofu configuration:
 terraform {
   required_providers {
     forgejo = {
-      source  = "svalabs/forgejo"
-      version = "~> 1.6.0"
+      source  = "registry.terraform.io/jamesbraid/forgejo"
+      version = "~> 1.7.0"
     }
   }
 }
+```
+
+If an existing state uses `svalabs/forgejo`, change the source in each
+configuration and migrate each state before planning. Check the old
+address with `tofu providers`. OpenTofu and Terraform may have stored
+different registry hosts. Use the command that matches your state:
+
+```shell
+tofu state replace-provider registry.terraform.io/svalabs/forgejo registry.terraform.io/jamesbraid/forgejo
+tofu state replace-provider registry.opentofu.org/svalabs/forgejo registry.terraform.io/jamesbraid/forgejo
 ```
 
 There are two methods for authenticating to the Forgejo API: using an API token, or with username and password.

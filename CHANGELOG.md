@@ -1,3 +1,25 @@
+## 1.7.0 (September 29, 2026)
+
+FEATURES:
+
+- Add resources for OAuth2 applications, push mirrors, Actions runners, team repository grants, user and organization webhooks, and user and organization avatars.
+- Add imports for organizations, collaborators, team members, personal access tokens, Actions runners, team repository grants, OAuth2 applications, webhooks, and push mirrors.
+- Add `sudo` provider configuration to manage resources as another Forgejo user with an administrator token.
+- Add write-only values for repository and organization Actions secrets so secret contents need not be stored in state.
+- Add named branch protection rules and repository-scoped Actions runners.
+
+BUG FIXES:
+
+- Preserve repository settings omitted from import configuration and refresh editable settings from the API.
+- Refresh personal access tokens by their stored IDs, recover from deleted tokens, and enumerate all token pages.
+- Preserve existing branch protection alias values while Terraform plans rule updates.
+- Keep imported push mirror IDs and sensitive passwords stable during refresh and apply.
+- Allow user imports without a password and Actions secret adoption without a value revision.
+
+PACKAGING:
+
+- Publish the provider under `registry.terraform.io/jamesbraid/forgejo`. Configurations and existing state using `svalabs/forgejo` must change provider source address to install this fork.
+
 ## 1.6.1 (September 18, 2026)
 
 BUG FIXES:

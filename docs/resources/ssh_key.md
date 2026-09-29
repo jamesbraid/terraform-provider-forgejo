@@ -19,7 +19,7 @@ Forgejo user SSH key resource.
 terraform {
   required_providers {
     forgejo = {
-      source = "svalabs/forgejo"
+      source = "registry.terraform.io/jamesbraid/forgejo"
     }
     tls = {
       source = "hashicorp/tls"

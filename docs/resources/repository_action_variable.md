@@ -46,3 +46,12 @@ resource "forgejo_repository_action_variable" "this" {
 - `data` (String) Data of the variable.
 - `name` (String) Name of the variable.
 - `repository_id` (Number) Numeric identifier of the repository. Changing this forces a new resource to be created.
+
+## Import
+
+Import is supported using the following syntax:
+
+```shell
+# Import using the repo_owner/repo_name/variable_name.
+terraform import forgejo_repository_action_variable.this tfadmin/personal_test_repo/MY_VARIABLE
+```

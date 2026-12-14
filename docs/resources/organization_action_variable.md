@@ -53,3 +53,12 @@ resource "forgejo_organization_action_variable" "this" {
 
 - `organization` (String) Name of the owning organization. Changing this forces a new resource to be created. **Note**: One of `organization` or `organization_id` must be specified.
 - `organization_id` (Number) Numeric identifier of the owning organization. Changing this forces a new resource to be created. **Note**: One of `organization` or `organization_id` must be specified.
+
+## Import
+
+Import is supported using the following syntax:
+
+```shell
+# Import using the organization_name/variable_name.
+terraform import forgejo_organization_action_variable.this test_org/MY_VARIABLE
+```

@@ -1,3 +1,9 @@
+## 1.7.1 (December 14, 2026)
+
+FEATURES:
+
+- Add imports for repository Actions variables (`owner/repo/name`) and organization Actions variables (`organization/name`). Import reads the variable's current value.
+
 ## 1.7.0 (September 29, 2026)
 
 FEATURES:

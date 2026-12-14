@@ -3,6 +3,7 @@ package provider
 import (
 	"context"
 	"fmt"
+	"strings"
 
 	"github.com/hashicorp/terraform-plugin-framework-validators/int64validator"
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
@@ -22,8 +23,9 @@ import (
 
 // Ensure the implementation satisfies the expected interfaces.
 var (
-	_ resource.Resource              = &organizationActionVariableResource{}
-	_ resource.ResourceWithConfigure = &organizationActionVariableResource{}
+	_ resource.Resource                = &organizationActionVariableResource{}
+	_ resource.ResourceWithConfigure   = &organizationActionVariableResource{}
+	_ resource.ResourceWithImportState = &organizationActionVariableResource{}
 )
 
 // organizationActionVariableResource is the resource implementation.
@@ -425,6 +427,45 @@ func (r *organizationActionVariableResource) Delete(ctx context.Context, req res
 
 		return
 	}
+}
+
+// ImportState reads an existing resource and adds it to Terraform state on success.
+func (r *organizationActionVariableResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
+	defer un(trace(ctx, "Import organization action variable resource"))
+
+	// Parse import identifier
+	cmp := strings.Split(req.ID, "/")
+	if len(cmp) != 2 || cmp[0] == "" || cmp[1] == "" {
+		resp.Diagnostics.AddError(
+			"Unable to parse import identifier",
+			fmt.Sprintf(
+				"Expected import identifier with format: 'organization/name', got: '%s'",
+				req.ID,
+			),
+		)
+
+		return
+	}
+	org, name := cmp[0], cmp[1]
+
+	// Use Forgejo client to get organization action variable
+	variable, diags := r.getVariable(ctx, org, name)
+	resp.Diagnostics.Append(diags...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
+	// Create stores a zero ID when the organization is given by name
+	state := organizationActionVariableResourceModel{
+		Organization:   types.StringValue(org),
+		OrganizationID: types.Int64Value(0),
+		Name:           types.StringValue(name),
+	}
+	state.from(variable)
+
+	// Save data into Terraform state
+	diags = resp.State.Set(ctx, &state)
+	resp.Diagnostics.Append(diags...)
 }
 
 // NewOrganizationActionVariableResource is a helper function to simplify the provider implementation.

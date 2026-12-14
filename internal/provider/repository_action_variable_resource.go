@@ -3,6 +3,7 @@ package provider
 import (
 	"context"
 	"fmt"
+	"strings"
 
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
@@ -19,8 +20,9 @@ import (
 
 // Ensure the implementation satisfies the expected interfaces.
 var (
-	_ resource.Resource              = &repositoryActionVariableResource{}
-	_ resource.ResourceWithConfigure = &repositoryActionVariableResource{}
+	_ resource.Resource                = &repositoryActionVariableResource{}
+	_ resource.ResourceWithConfigure   = &repositoryActionVariableResource{}
+	_ resource.ResourceWithImportState = &repositoryActionVariableResource{}
 )
 
 // repositoryActionVariableResource is the resource implementation.
@@ -462,6 +464,51 @@ func (r *repositoryActionVariableResource) Delete(ctx context.Context, req resou
 
 		return
 	}
+}
+
+// ImportState reads an existing resource and adds it to Terraform state on success.
+func (r *repositoryActionVariableResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
+	defer un(trace(ctx, "Import repository action variable resource"))
+
+	// Parse import identifier
+	cmp := strings.Split(req.ID, "/")
+	if len(cmp) != 3 || cmp[0] == "" || cmp[1] == "" || cmp[2] == "" {
+		resp.Diagnostics.AddError(
+			"Unable to parse import identifier",
+			fmt.Sprintf(
+				"Expected import identifier with format: 'owner/repo/name', got: '%s'",
+				req.ID,
+			),
+		)
+
+		return
+	}
+	owner, repo, name := cmp[0], cmp[1], cmp[2]
+
+	// Use Forgejo client to get repository action variable
+	variable, diags := r.getVariable(ctx, owner, repo, name)
+	resp.Diagnostics.Append(diags...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
+	// Use Forgejo client to get repository
+	rep, diags := getRepositoryByName(ctx, r.client, owner, repo)
+	resp.Diagnostics.Append(diags...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
+	// Keep the identifier's casing for the name, as Read keeps the configuration's
+	state := repositoryActionVariableResourceModel{
+		RepositoryID: types.Int64Value(rep.ID),
+		Name:         types.StringValue(name),
+	}
+	state.from(variable)
+
+	// Save data into Terraform state
+	diags = resp.State.Set(ctx, &state)
+	resp.Diagnostics.Append(diags...)
 }
 
 // NewRepositoryActionVariableResource is a helper function to simplify the provider implementation.

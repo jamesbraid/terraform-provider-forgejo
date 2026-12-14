@@ -111,6 +111,28 @@ resource "forgejo_repository_action_variable" "test" {
 					statecheck.ExpectKnownValue("forgejo_repository_action_variable.test", tfjsonpath.New("data"), knownvalue.StringExact("my_new_variable_value")),
 				},
 			},
+			// Import testing (invalid identifier)
+			{
+				ResourceName:  "forgejo_repository_action_variable.test",
+				ImportState:   true,
+				ImportStateId: "invalid",
+				ExpectError:   regexp.MustCompile("Expected import identifier with format: 'owner/repo/name'"),
+			},
+			// Import testing (non-existent resource)
+			{
+				ResourceName:  "forgejo_repository_action_variable.test",
+				ImportState:   true,
+				ImportStateId: forgejoTestUser + "/test_repo/non_existent",
+				ExpectError:   regexp.MustCompile("Action variable with owner '" + forgejoTestUser + "', repo 'test_repo' and name"),
+			},
+			// Import testing
+			{
+				ResourceName:                         "forgejo_repository_action_variable.test",
+				ImportState:                          true,
+				ImportStateId:                        forgejoTestUser + "/test_repo/my_new_variable",
+				ImportStateVerify:                    true,
+				ImportStateVerifyIdentifierAttribute: "name",
+			},
 			// Update and Read testing (long name)
 			{
 				Config: providerConfig + `

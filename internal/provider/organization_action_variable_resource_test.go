@@ -165,6 +165,28 @@ resource "forgejo_organization_action_variable" "test_by_name" {
 					statecheck.ExpectKnownValue("forgejo_organization_action_variable.test_by_name", tfjsonpath.New("data"), knownvalue.StringExact("my_new_variable_value")),
 				},
 			},
+			// Import testing (invalid identifier)
+			{
+				ResourceName:  "forgejo_organization_action_variable.test_by_name",
+				ImportState:   true,
+				ImportStateId: "invalid",
+				ExpectError:   regexp.MustCompile("Expected import identifier with format: 'organization/name'"),
+			},
+			// Import testing (non-existent resource)
+			{
+				ResourceName:  "forgejo_organization_action_variable.test_by_name",
+				ImportState:   true,
+				ImportStateId: "test_org/non_existent",
+				ExpectError:   regexp.MustCompile("Action variable with organization 'test_org' and name"),
+			},
+			// Import testing
+			{
+				ResourceName:                         "forgejo_organization_action_variable.test_by_name",
+				ImportState:                          true,
+				ImportStateId:                        "test_org/my_new_variable_by_name",
+				ImportStateVerify:                    true,
+				ImportStateVerifyIdentifierAttribute: "name",
+			},
 			// Update and Read testing (long name)
 			{
 				Config: providerConfig + `

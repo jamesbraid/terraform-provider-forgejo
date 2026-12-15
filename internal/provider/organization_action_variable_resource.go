@@ -3,6 +3,7 @@ package provider
 import (
 	"context"
 	"fmt"
+	"net/http"
 	"strings"
 
 	"github.com/hashicorp/terraform-plugin-framework-validators/int64validator"
@@ -266,13 +267,26 @@ func (r *organizationActionVariableResource) Read(ctx context.Context, req resou
 
 	// Use Forgejo client to get organization action variable
 	// SDK offers no native ID-based lookup, only GetOrgActionVariable(org, name)
-	variable, diags := r.getVariable(
+	variable, res, err := r.fetchVariable(
 		ctx,
 		data.Organization.ValueString(),
 		data.Name.ValueString(),
 	)
-	resp.Diagnostics.Append(diags...)
-	if resp.Diagnostics.HasError() {
+	if err != nil {
+		if res != nil && res.StatusCode == http.StatusNotFound {
+			resp.State.RemoveResource(ctx)
+			return
+		}
+		resp.Diagnostics.AddError(
+			"Unable to read organization action variable",
+			orgActionVariableReadError(
+				ctx,
+				res,
+				err,
+				data.Organization.ValueString(),
+				data.Name.ValueString(),
+			),
+		)
 		return
 	}
 
@@ -473,52 +487,60 @@ func NewOrganizationActionVariableResource() resource.Resource {
 	return &organizationActionVariableResource{}
 }
 
-// getVariable returns the variable with the given name from the organization.
-func (r *organizationActionVariableResource) getVariable(ctx context.Context, org, name string) (*forgejo.ActionVariable, diag.Diagnostics) {
-	var diags diag.Diagnostics
-
+func (r *organizationActionVariableResource) fetchVariable(ctx context.Context, org, name string) (*forgejo.ActionVariable, *forgejo.Response, error) {
 	tflog.Info(ctx, "Read organization action variable", map[string]any{
 		"org":  org,
 		"name": name,
 	})
 
-	// Use Forgejo client to get organization action variable
-	variable, res, err := r.client.GetOrgActionVariable(
+	return r.client.GetOrgActionVariable(
 		org,
 		name,
 	)
+}
+
+// getVariable returns the variable with the given name from the organization.
+func (r *organizationActionVariableResource) getVariable(ctx context.Context, org, name string) (*forgejo.ActionVariable, diag.Diagnostics) {
+	var diags diag.Diagnostics
+
+	// Use Forgejo client to get organization action variable
+	variable, res, err := r.fetchVariable(ctx, org, name)
 	if err == nil {
 		return variable, diags
 	}
 
-	// Handle errors
-	var msg string
-	if res == nil {
-		msg = fmt.Sprintf("Unknown error with nil response: %s", err)
-	} else {
-		tflog.Error(ctx, "Error", map[string]any{
-			"status": res.Status,
-		})
-
-		switch res.StatusCode {
-		case 400:
-			msg = fmt.Sprintf("Bad request: %s", err)
-		case 404:
-			msg = fmt.Sprintf(
-				"Action variable with organization '%s' and name '%s' not found: %s",
-				org,
-				name,
-				err,
-			)
-		default:
-			msg = fmt.Sprintf(
-				"Unknown error (status %d): %s",
-				res.StatusCode,
-				err,
-			)
-		}
-	}
-	diags.AddError("Unable to read organization action variable", msg)
+	diags.AddError(
+		"Unable to read organization action variable",
+		orgActionVariableReadError(ctx, res, err, org, name),
+	)
 
 	return nil, diags
+}
+
+func orgActionVariableReadError(ctx context.Context, res *forgejo.Response, err error, org, name string) string {
+	if res == nil {
+		return fmt.Sprintf("Unknown error with nil response: %s", err)
+	}
+
+	tflog.Error(ctx, "Error", map[string]any{
+		"status": res.Status,
+	})
+
+	switch res.StatusCode {
+	case 400:
+		return fmt.Sprintf("Bad request: %s", err)
+	case 404:
+		return fmt.Sprintf(
+			"Action variable with organization '%s' and name '%s' not found: %s",
+			org,
+			name,
+			err,
+		)
+	default:
+		return fmt.Sprintf(
+			"Unknown error (status %d): %s",
+			res.StatusCode,
+			err,
+		)
+	}
 }

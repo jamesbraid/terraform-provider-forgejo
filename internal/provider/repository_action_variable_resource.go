@@ -3,6 +3,7 @@ package provider
 import (
 	"context"
 	"fmt"
+	"net/http"
 	"strings"
 
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
@@ -261,14 +262,28 @@ func (r *repositoryActionVariableResource) Read(ctx context.Context, req resourc
 	repo.from(rep)
 
 	// Use Forgejo client to get repository action variable
-	variable, diags := r.getVariable(
+	variable, res, err := r.fetchVariable(
 		ctx,
 		repo.Owner.ValueString(),
 		repo.Name.ValueString(),
 		data.Name.ValueString(),
 	)
-	resp.Diagnostics.Append(diags...)
-	if resp.Diagnostics.HasError() {
+	if err != nil {
+		if res != nil && res.StatusCode == http.StatusNotFound {
+			resp.State.RemoveResource(ctx)
+			return
+		}
+		resp.Diagnostics.AddError(
+			"Unable to read repository action variable",
+			repoActionVariableReadError(
+				ctx,
+				res,
+				err,
+				repo.Owner.ValueString(),
+				repo.Name.ValueString(),
+				data.Name.ValueString(),
+			),
+		)
 		return
 	}
 
@@ -515,55 +530,63 @@ func NewRepositoryActionVariableResource() resource.Resource {
 	return &repositoryActionVariableResource{}
 }
 
-// getVariable returns the variable with the given name from the repository.
-func (r *repositoryActionVariableResource) getVariable(ctx context.Context, owner, repo, name string) (*forgejo.ActionVariable, diag.Diagnostics) {
-	var diags diag.Diagnostics
-
+func (r *repositoryActionVariableResource) fetchVariable(ctx context.Context, owner, repo, name string) (*forgejo.ActionVariable, *forgejo.Response, error) {
 	tflog.Info(ctx, "Read repository action variable", map[string]any{
 		"owner": owner,
 		"repo":  repo,
 		"name":  name,
 	})
 
-	// Use Forgejo client to get repository action variable
-	variable, res, err := r.client.GetRepoActionVariable(
+	return r.client.GetRepoActionVariable(
 		owner,
 		repo,
 		name,
 	)
+}
+
+// getVariable returns the variable with the given name from the repository.
+func (r *repositoryActionVariableResource) getVariable(ctx context.Context, owner, repo, name string) (*forgejo.ActionVariable, diag.Diagnostics) {
+	var diags diag.Diagnostics
+
+	// Use Forgejo client to get repository action variable
+	variable, res, err := r.fetchVariable(ctx, owner, repo, name)
 	if err == nil {
 		return variable, diags
 	}
 
-	// Handle errors
-	var msg string
-	if res == nil {
-		msg = fmt.Sprintf("Unknown error with nil response: %s", err)
-	} else {
-		tflog.Error(ctx, "Error", map[string]any{
-			"status": res.Status,
-		})
-
-		switch res.StatusCode {
-		case 400:
-			msg = fmt.Sprintf("Bad request: %s", err)
-		case 404:
-			msg = fmt.Sprintf(
-				"Action variable with owner '%s', repo '%s' and name '%s' not found: %s",
-				owner,
-				repo,
-				name,
-				err,
-			)
-		default:
-			msg = fmt.Sprintf(
-				"Unknown error (status %d): %s",
-				res.StatusCode,
-				err,
-			)
-		}
-	}
-	diags.AddError("Unable to read repository action variable", msg)
+	diags.AddError(
+		"Unable to read repository action variable",
+		repoActionVariableReadError(ctx, res, err, owner, repo, name),
+	)
 
 	return nil, diags
+}
+
+func repoActionVariableReadError(ctx context.Context, res *forgejo.Response, err error, owner, repo, name string) string {
+	if res == nil {
+		return fmt.Sprintf("Unknown error with nil response: %s", err)
+	}
+
+	tflog.Error(ctx, "Error", map[string]any{
+		"status": res.Status,
+	})
+
+	switch res.StatusCode {
+	case 400:
+		return fmt.Sprintf("Bad request: %s", err)
+	case 404:
+		return fmt.Sprintf(
+			"Action variable with owner '%s', repo '%s' and name '%s' not found: %s",
+			owner,
+			repo,
+			name,
+			err,
+		)
+	default:
+		return fmt.Sprintf(
+			"Unknown error (status %d): %s",
+			res.StatusCode,
+			err,
+		)
+	}
 }

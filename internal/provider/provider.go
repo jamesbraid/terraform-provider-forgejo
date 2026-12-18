@@ -265,6 +265,7 @@ func (p *forgejoProvider) Resources(_ context.Context) []func() resource.Resourc
 		NewOrganizationActionVariableResource,
 		NewOrganizationResource,
 		NewPersonalAccessTokenResource,
+		NewPushMirrorResource,
 		NewRepositoryActionSecretResource,
 		NewRepositoryActionVariableResource,
 		NewRepositoryResource,

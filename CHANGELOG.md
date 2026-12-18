@@ -1,8 +1,16 @@
 ## Unreleased
 
+FEATURES:
+
+- `forgejo_personal_access_token`: Add import by `user/name`. Forgejo never returns the token value again, so an imported token has no `token` in state.
+
 ENHANCEMENTS:
 
 - `forgejo_repository_webhook`: Support the Forgejo 17 `workflow_run_*` and `workflow_job_*` events and the `packagist` and `wechatwork` webhook types; changing `package`, `action_run_*` or `workflow_*` events now forces a new resource, because the Forgejo API does not update these events in place
+
+BUG FIXES:
+
+- `forgejo_personal_access_token`: Refresh a token by its stored ID, remove it from state when it was deleted outside Terraform so the next plan recreates it, and read every page of the token list (Forgejo reports `X-Total-Count` but no `Link` headers).
 
 DEPENDENCIES:
 

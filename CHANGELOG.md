@@ -1,5 +1,9 @@
 ## Unreleased
 
+FEATURES:
+
+- Add `forgejo_action_runner` resource to register global, organization and repository Actions runner identities, with import.
+
 ENHANCEMENTS:
 
 - `forgejo_repository_webhook`: Support the Forgejo 17 `workflow_run_*` and `workflow_job_*` events and the `packagist` and `wechatwork` webhook types; changing `package`, `action_run_*` or `workflow_*` events now forces a new resource, because the Forgejo API does not update these events in place

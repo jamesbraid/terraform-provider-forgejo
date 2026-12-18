@@ -1,5 +1,9 @@
 ## Unreleased
 
+FEATURES:
+
+- Add `forgejo_user_avatar` and `forgejo_organization_avatar` resources to manage the avatar of an existing user or organization.
+
 ENHANCEMENTS:
 
 - `forgejo_repository_webhook`: Support the Forgejo 17 `workflow_run_*` and `workflow_job_*` events and the `packagist` and `wechatwork` webhook types; changing `package`, `action_run_*` or `workflow_*` events now forces a new resource, because the Forgejo API does not update these events in place

@@ -1,5 +1,10 @@
 ## Unreleased
 
+FEATURES:
+
+- Add `forgejo_team_repository` resource to grant a team access to a single repository, with import by `team_id/repository_id`.
+- Add import for `forgejo_organization` (organization name), `forgejo_collaborator` (`repository_id/user`) and `forgejo_team_member` (`team_id/username`).
+
 ENHANCEMENTS:
 
 - `forgejo_repository_webhook`: Support the Forgejo 17 `workflow_run_*` and `workflow_job_*` events and the `packagist` and `wechatwork` webhook types; changing `package`, `action_run_*` or `workflow_*` events now forces a new resource, because the Forgejo API does not update these events in place

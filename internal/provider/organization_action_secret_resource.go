@@ -25,8 +25,9 @@ import (
 
 // Ensure the implementation satisfies the expected interfaces.
 var (
-	_ resource.Resource              = &organizationActionSecretResource{}
-	_ resource.ResourceWithConfigure = &organizationActionSecretResource{}
+	_ resource.Resource                = &organizationActionSecretResource{}
+	_ resource.ResourceWithConfigure   = &organizationActionSecretResource{}
+	_ resource.ResourceWithImportState = &organizationActionSecretResource{}
 )
 
 // organizationActionSecretResource is the resource implementation.
@@ -493,6 +494,28 @@ func (r *organizationActionSecretResource) Delete(ctx context.Context, req resou
 // NewOrganizationActionSecretResource is a helper function to simplify the provider implementation.
 func NewOrganizationActionSecretResource() resource.Resource {
 	return &organizationActionSecretResource{}
+}
+
+// ImportState reads an existing resource and adds it to Terraform state on success.
+func (r *organizationActionSecretResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
+	defer un(trace(ctx, "Import organization action secret resource"))
+
+	parts := strings.Split(req.ID, "/")
+	if len(parts) != 2 || parts[0] == "" || parts[1] == "" {
+		resp.Diagnostics.AddError(
+			"Unable to parse import identifier",
+			fmt.Sprintf("Expected import identifier with format: 'organization/name', got: '%s'", req.ID),
+		)
+		return
+	}
+
+	state := organizationActionSecretResourceModel{
+		Organization:   types.StringValue(parts[0]),
+		OrganizationID: types.Int64Value(0),
+		Name:           types.StringValue(parts[1]),
+	}
+	diags := resp.State.Set(ctx, &state)
+	resp.Diagnostics.Append(diags...)
 }
 
 // getSecret returns the secret with the given name from the organization.

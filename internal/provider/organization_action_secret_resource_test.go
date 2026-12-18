@@ -4,12 +4,17 @@ import (
 	"regexp"
 	"testing"
 
+	"codeberg.org/mvdkleijn/forgejo-sdk/forgejo/v4"
+	"fmt"
 	"github.com/hashicorp/terraform-plugin-testing/compare"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/hashicorp/terraform-plugin-testing/knownvalue"
 	"github.com/hashicorp/terraform-plugin-testing/plancheck"
 	"github.com/hashicorp/terraform-plugin-testing/statecheck"
 	"github.com/hashicorp/terraform-plugin-testing/tfjsonpath"
+	"github.com/stretchr/testify/require"
+	"os"
+	"time"
 )
 
 func TestAccOrganizationActionSecretResource(t *testing.T) {
@@ -530,6 +535,67 @@ resource "forgejo_organization_action_secret" "test_by_name" {
 				},
 			},
 			// Delete testing automatically occurs in TestCase
+		},
+	})
+}
+
+func TestAccOrganizationActionSecretResourceImport(t *testing.T) {
+	if os.Getenv("TF_ACC") == "" {
+		t.Skip("TF_ACC must be set for acceptance tests")
+	}
+	testAccPreCheck(t)
+
+	name := fmt.Sprintf("write-only-adoption-%d", time.Now().UnixNano())
+	client := actionSecretImportClient(t)
+	_, _, err := client.CreateOrg(forgejo.CreateOrgOption{Name: name})
+	require.NoError(t, err)
+	t.Cleanup(func() {
+		if _, err := client.DeleteOrg(name); err != nil {
+			t.Errorf("delete adoption organization: %v", err)
+		}
+	})
+	_, err = client.CreateOrgActionSecret(name, forgejo.CreateSecretOption{
+		Name: "WRITE_ONLY_ADOPTED",
+		Data: "existing-value",
+	})
+	require.NoError(t, err)
+
+	config := func(version string) string {
+		return actionSecretImportRequirements() + providerConfig + fmt.Sprintf(`
+resource "forgejo_organization_action_secret" "adopted" {
+	organization    = %q
+	name            = "WRITE_ONLY_ADOPTED"
+	data_wo         = "adopted-value"
+	%s
+}`, name, version)
+	}
+
+	resource.Test(t, resource.TestCase{
+		PreCheck:                 func() { testAccPreCheck(t) },
+		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+		Steps: []resource.TestStep{
+			{
+				ResourceName:       "forgejo_organization_action_secret.adopted",
+				ImportState:        true,
+				ImportStatePersist: true,
+				ImportStateId:      name + "/WRITE_ONLY_ADOPTED",
+				ImportStateCheck:   actionSecretImportImportCheck(t, "organization", name),
+				Config:             config(""),
+			},
+			{
+				Config:             config(""),
+				PlanOnly:           true,
+				ExpectNonEmptyPlan: false,
+			},
+			{
+				Config: config("data_wo_version = 1"),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("forgejo_organization_action_secret.adopted", plancheck.ResourceActionUpdate),
+					},
+				},
+				Check: resource.TestCheckResourceAttr("forgejo_organization_action_secret.adopted", "data_wo_version", "1"),
+			},
 		},
 	})
 }

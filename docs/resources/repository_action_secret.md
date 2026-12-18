@@ -70,3 +70,13 @@ resource "forgejo_repository_action_secret" "write_only" {
 ### Read-Only
 
 - `created_at` (String) Time at which the secret was created.
+
+## Import
+
+Import is supported using the following syntax:
+
+```shell
+# Import an existing repository action secret using the repository ID and the secret name.
+# The secret value cannot be read back; the imported state holds no value.
+terraform import forgejo_repository_action_secret.example 42/MY_SECRET
+```

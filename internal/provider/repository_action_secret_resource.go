@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -25,8 +26,9 @@ import (
 
 // Ensure the implementation satisfies the expected interfaces.
 var (
-	_ resource.Resource              = &repositoryActionSecretResource{}
-	_ resource.ResourceWithConfigure = &repositoryActionSecretResource{}
+	_ resource.Resource                = &repositoryActionSecretResource{}
+	_ resource.ResourceWithConfigure   = &repositoryActionSecretResource{}
+	_ resource.ResourceWithImportState = &repositoryActionSecretResource{}
 )
 
 // repositoryActionSecretResource is the resource implementation.
@@ -521,6 +523,36 @@ func (r *repositoryActionSecretResource) Delete(ctx context.Context, req resourc
 // NewRepositoryActionSecretResource is a helper function to simplify the provider implementation.
 func NewRepositoryActionSecretResource() resource.Resource {
 	return &repositoryActionSecretResource{}
+}
+
+// ImportState reads an existing resource and adds it to Terraform state on success.
+func (r *repositoryActionSecretResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
+	defer un(trace(ctx, "Import repository action secret resource"))
+
+	parts := strings.Split(req.ID, "/")
+	if len(parts) != 2 {
+		resp.Diagnostics.AddError(
+			"Unable to parse import identifier",
+			fmt.Sprintf("Expected import identifier with format: 'repository_id/name', got: '%s'", req.ID),
+		)
+		return
+	}
+
+	repositoryID, err := strconv.ParseInt(parts[0], 10, 64)
+	if err != nil || repositoryID <= 0 || parts[1] == "" {
+		resp.Diagnostics.AddError(
+			"Unable to parse import identifier",
+			fmt.Sprintf("Expected import identifier with format: 'repository_id/name', got: '%s'", req.ID),
+		)
+		return
+	}
+
+	state := repositoryActionSecretResourceModel{
+		RepositoryID: types.Int64Value(repositoryID),
+		Name:         types.StringValue(parts[1]),
+	}
+	diags := resp.State.Set(ctx, &state)
+	resp.Diagnostics.Append(diags...)
 }
 
 // getSecret returns the secret with the given name from the repository.

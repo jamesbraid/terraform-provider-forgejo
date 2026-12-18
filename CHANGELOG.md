@@ -1,8 +1,16 @@
 ## Unreleased
 
+FEATURES:
+
+- `forgejo_repository_action_variable`, `forgejo_organization_action_variable`: Add import by `owner/repo/name` and `organization/name`. Import reads the variable's current value.
+
 ENHANCEMENTS:
 
 - `forgejo_repository_webhook`: Support the Forgejo 17 `workflow_run_*` and `workflow_job_*` events and the `packagist` and `wechatwork` webhook types; changing `package`, `action_run_*` or `workflow_*` events now forces a new resource, because the Forgejo API does not update these events in place
+
+BUG FIXES:
+
+- `forgejo_repository_action_variable`, `forgejo_organization_action_variable`: Remove a variable that was deleted outside Terraform from state on refresh, instead of failing with an error, so the next plan recreates it.
 
 DEPENDENCIES:
 

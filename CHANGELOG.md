@@ -4,6 +4,10 @@ ENHANCEMENTS:
 
 - `forgejo_repository_webhook`: Support the Forgejo 17 `workflow_run_*` and `workflow_job_*` events and the `packagist` and `wechatwork` webhook types; changing `package`, `action_run_*` or `workflow_*` events now forces a new resource, because the Forgejo API does not update these events in place
 
+BUG FIXES:
+
+- `forgejo_repository`: Refresh the pull request merge settings (`allow_manual_merge`, `autodetect_manual_merge`, `default_delete_branch_after_merge`, `allow_fast_forward_only_merge`, `allow_rebase_update`, `default_allow_maintainer_edit`, `default_update_style`), `enable_prune`, `globally_editable_wiki` and `wiki_branch` from the API, so changes made outside Terraform are detected. These attributes no longer have static defaults; when omitted they follow the value Forgejo reports. Requires a Forgejo SDK release that exposes these fields on the repository response.
+
 DEPENDENCIES:
 
 - Add Forgejo 17 to the CI acceptance test matrix and run the OpenTofu jobs with the OpenTofu CLI instead of a downloaded Terraform CLI

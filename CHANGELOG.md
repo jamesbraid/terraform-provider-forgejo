@@ -1,5 +1,9 @@
 ## Unreleased
 
+FEATURES:
+
+- Add `forgejo_organization_webhook` and `forgejo_user_webhook` resources, with import (`organization/webhook_id` and `webhook_id`).
+
 ENHANCEMENTS:
 
 - `forgejo_repository_webhook`: Support the Forgejo 17 `workflow_run_*` and `workflow_job_*` events and the `packagist` and `wechatwork` webhook types; changing `package`, `action_run_*` or `workflow_*` events now forces a new resource, because the Forgejo API does not update these events in place

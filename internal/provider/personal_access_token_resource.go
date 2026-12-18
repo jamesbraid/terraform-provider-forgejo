@@ -3,6 +3,7 @@ package provider
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/hashicorp/terraform-plugin-framework-validators/setvalidator"
@@ -307,19 +308,25 @@ func (r *personalAccessTokenResource) Read(ctx context.Context, req resource.Rea
 
 	// Use Forgejo client to get personal access token
 	// SDK offers no token lookup at all; list-then-filter is the only option
-	token, diags := getPersonalAccessToken(
+	tokens, diags := listPersonalAccessTokens(
 		ctx,
 		r.client,
 		data.User.ValueString(),
-		data.Name.ValueString(),
 	)
 	resp.Diagnostics.Append(diags...)
 	if resp.Diagnostics.HasError() {
 		return
 	}
+	idx := slices.IndexFunc(tokens, func(token *forgejo.AccessToken) bool {
+		return token.ID == data.ID.ValueInt64()
+	})
+	if idx == -1 {
+		resp.State.RemoveResource(ctx)
+		return
+	}
 
 	// Map response body to model
-	diags = data.from(ctx, token)
+	diags = data.from(ctx, tokens[idx])
 	resp.Diagnostics.Append(diags...)
 	if resp.Diagnostics.HasError() {
 		return
@@ -365,6 +372,9 @@ func (r *personalAccessTokenResource) Delete(ctx context.Context, req resource.D
 		data.ID.ValueInt64(),
 	)
 	if err == nil {
+		return
+	}
+	if res.Response != nil && res.StatusCode == 404 {
 		return
 	}
 
@@ -420,9 +430,20 @@ func (r *personalAccessTokenResource) ImportState(ctx context.Context, req resou
 		return
 	}
 
-	token, diags := getPersonalAccessToken(ctx, r.client, parts[0], parts[1])
+	token, found, diags := getPersonalAccessToken(ctx, r.client, parts[0], parts[1])
 	resp.Diagnostics.Append(diags...)
 	if resp.Diagnostics.HasError() {
+		return
+	}
+	if !found {
+		resp.Diagnostics.AddError(
+			"Unable to find personal access token by name",
+			fmt.Sprintf(
+				"Personal access token with user '%s' and name '%s' not found",
+				parts[0],
+				parts[1],
+			),
+		)
 		return
 	}
 

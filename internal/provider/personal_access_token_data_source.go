@@ -3,8 +3,7 @@ package provider
 import (
 	"context"
 	"fmt"
-	"slices"
-	"strings"
+	"strconv"
 
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
 	"github.com/hashicorp/terraform-plugin-framework/datasource/schema"
@@ -109,9 +108,20 @@ func (d *personalAccessTokenDataSource) Read(ctx context.Context, req datasource
 	}
 
 	// Use Forgejo client to get personal access token
-	token, diags := getPersonalAccessToken(ctx, d.client, data.User.ValueString(), data.Name.ValueString())
+	token, found, diags := getPersonalAccessToken(ctx, d.client, data.User.ValueString(), data.Name.ValueString())
 	resp.Diagnostics.Append(diags...)
 	if resp.Diagnostics.HasError() {
+		return
+	}
+	if !found {
+		resp.Diagnostics.AddError(
+			"Unable to find personal access token by name",
+			fmt.Sprintf(
+				"Personal access token with user '%s' and name '%s' not found",
+				data.User.ValueString(),
+				data.Name.ValueString(),
+			),
+		)
 		return
 	}
 
@@ -134,75 +144,113 @@ func getPersonalAccessToken(
 	ctx context.Context,
 	client *forgejo.Client,
 	user string,
-	tokenName string) (*forgejo.AccessToken, diag.Diagnostics) {
+	tokenName string) (*forgejo.AccessToken, bool, diag.Diagnostics) {
 
+	tokens, diags := listPersonalAccessTokens(ctx, client, user)
+	if diags.HasError() {
+		return nil, false, diags
+	}
+
+	var match *forgejo.AccessToken
+	for _, token := range tokens {
+		if token.Name != tokenName {
+			continue
+		}
+		if match != nil {
+			diags.AddError(
+				"Ambiguous personal access token name",
+				fmt.Sprintf("Multiple personal access tokens with user '%s' and name '%s' found", user, tokenName),
+			)
+			return nil, false, diags
+		}
+		match = token
+	}
+	return match, match != nil, diags
+}
+
+func listPersonalAccessTokens(ctx context.Context, client *forgejo.Client, user string) ([]*forgejo.AccessToken, diag.Diagnostics) {
 	var diags diag.Diagnostics
 
 	tflog.Info(ctx, "List personal access tokens", map[string]any{
 		"user": user,
 	})
 
-	// Use Forgejo client to list personal access tokens
-	tokens, res, err := client.ListAccessTokens(
-		user,
-		forgejo.ListAccessTokensOptions{
-			ListOptions: forgejo.ListOptions{
-				Page: -1,
+	var tokens []*forgejo.AccessToken
+	seen := make(map[int64]struct{})
+	page := 1
+	for {
+		pageTokens, res, err := client.ListAccessTokens(
+			user,
+			forgejo.ListAccessTokensOptions{
+				ListOptions: forgejo.ListOptions{
+					Page:     page,
+					PageSize: 50,
+				},
 			},
-		},
-	)
-	if err != nil {
-		var msg string
-		if res == nil {
-			msg = fmt.Sprintf("Unknown error with nil response: %s", err)
-		} else {
-			tflog.Error(ctx, "Error", map[string]any{
-				"status": res.Status,
-			})
+		)
+		if err != nil {
+			var msg string
+			if res == nil {
+				msg = fmt.Sprintf("Unknown error with nil response: %s", err)
+			} else {
+				tflog.Error(ctx, "Error", map[string]any{
+					"status": res.Status,
+				})
 
-			switch res.StatusCode {
-			case 403:
-				msg = fmt.Sprintf(
-					"Personal access tokens for user '%s' forbidden: %s",
-					user,
-					err,
-				)
-			case 404:
-				msg = fmt.Sprintf(
-					"Personal access tokens for user '%s' not found: %s",
-					user,
-					err,
-				)
-			default:
-				msg = fmt.Sprintf(
-					"Unknown error (status %d): %s",
-					res.StatusCode,
-					err,
-				)
+				switch res.StatusCode {
+				case 403:
+					msg = fmt.Sprintf(
+						"Personal access tokens for user '%s' forbidden: %s",
+						user,
+						err,
+					)
+				case 404:
+					msg = fmt.Sprintf(
+						"Personal access tokens for user '%s' not found: %s",
+						user,
+						err,
+					)
+				default:
+					msg = fmt.Sprintf(
+						"Unknown error (status %d): %s",
+						res.StatusCode,
+						err,
+					)
+				}
+			}
+			diags.AddError("Unable to list personal access tokens", msg)
+
+			return nil, diags
+		}
+
+		// This endpoint returns X-Total-Count without pagination links.
+		// Missing or invalid counts require reading through an empty page.
+		total := -1
+		if res != nil {
+			if count, err := strconv.Atoi(res.Header.Get("X-Total-Count")); err == nil && count >= 0 {
+				total = count
 			}
 		}
-		diags.AddError("Unable to list personal access tokens", msg)
-
-		return nil, diags
+		if len(pageTokens) == 0 {
+			if total > len(tokens) {
+				diags.AddError("Unable to list personal access tokens", fmt.Sprintf("Empty page %d before receiving all %d tokens for user '%s'", page, total, user))
+				return nil, diags
+			}
+			return tokens, diags
+		}
+		for _, token := range pageTokens {
+			if _, exists := seen[token.ID]; exists {
+				diags.AddError("Unable to list personal access tokens", fmt.Sprintf("Repeated token ID %d on page %d for user '%s'", token.ID, page, user))
+				return nil, diags
+			}
+			seen[token.ID] = struct{}{}
+		}
+		tokens = append(tokens, pageTokens...)
+		if len(tokens) == total {
+			return tokens, diags
+		}
+		page++
 	}
-
-	// Search for personal access token with given name
-	idx := slices.IndexFunc(tokens, func(t *forgejo.AccessToken) bool {
-		return strings.EqualFold(t.Name, tokenName)
-	})
-	if idx == -1 {
-		diags.AddError(
-			"Unable to find personal access token by name",
-			fmt.Sprintf(
-				"Personal access token with user '%s' and name '%s' not found",
-				user,
-				tokenName,
-			),
-		)
-
-		return nil, diags
-	}
-	return tokens[idx], diags
 }
 
 // NewPersonalAccessTokenDataSource is a helper function to simplify the provider implementation.
